@@ -1,0 +1,20 @@
+反思更新错误的版本：/gemini/code/verl_MultiGRPO4math/verl/trainer/ppo/ray_trainer1.py
+主要问题是，用有效反思替换了原始batch中的response，达到反思奖励给到反思对应的token上，没有考虑到损失函数log_probs_old(初始response) - log_prob_new(反思)不一致的问题
+
+主函数fit的修改点：
+1226-1280：统计当前采样是否有正确答案，如果没有正确答案，收集prompt_ids, response_ids，输入_analyze_low_reward_response开始反思流程
+1352-1381：反思奖励回传逻辑，把反思的奖励全部加到对应的token上
+
+工具函数：
+_analyze_low_reward_response：执行反思的主要流程
+_perform_self_reflection：生成反思内容
+_regenerate_based_on_reflection：基于反思生成答案
+_compute_improved_reward：反思后回答的奖励计算（数据格式要和原始的数据集格式统一）
+_compute_categorical_reflection_reward：根据反思前后的答案是否正确，给对应奖励
+_should_reflect_based_on_rollouts:多次反思
+_pad_or_truncate_to_match：把response替换成reflection
+strip_pads：以上函数之间传递的是向量，需要删除padding
+
+正在修改的版本：/gemini/code/verl_MultiGRPO4math/verl/trainer/ppo/ray_trainer2.py
+目前想在一个batch训练完或者几个batch训练完之后，统一收集”问题，回答，正确答案“，构造反思相关的数据集，在这个数据集上单独的进行一个或者几个batch的GRPO
+
